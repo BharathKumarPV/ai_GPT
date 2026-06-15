@@ -91,7 +91,7 @@ async function startServer() {
   // Rate limiting middleware
   const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 500, // Limit each IP/User to 500 requests per window
+    max: 10000, // Limit each IP/User to 10000 requests per window
     keyGenerator: getRateLimitKey,
     message: { error: "Too many requests, please try again after 15 minutes. - BK Ltd 2026" },
     standardHeaders: true,
@@ -101,7 +101,7 @@ async function startServer() {
 
   const chatLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
-    max: 100, // Limit each IP/User to 100 chat requests per minute
+    max: 10000, // Limit each IP/User to 10000 chat requests per minute
     keyGenerator: getRateLimitKey,
     message: { error: "Too many chat requests, please try again after a minute. - BK Ltd 2026" },
     standardHeaders: true,

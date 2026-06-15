@@ -85,7 +85,16 @@ function MainApp() {
     }
 
     const unsubscribe = firestoreService.subscribeToMessages(user.uid, currentChatId, (fetchedMessages) => {
-      setMessages(fetchedMessages);
+      setMessages(prev => {
+        // Prevent Firestore snapshot from clearing local streaming text
+        return fetchedMessages.map(fm => {
+          const localMsg = prev.find(p => p.id === fm.id);
+          if (localMsg && localMsg.role === 'model' && fm.text === '' && localMsg.text !== '') {
+            return { ...fm, text: localMsg.text, mediaUrl: localMsg.mediaUrl, mediaType: localMsg.mediaType, groundingUrls: localMsg.groundingUrls };
+          }
+          return fm;
+        });
+      });
     });
 
     return () => unsubscribe();
@@ -162,7 +171,7 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
+  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }, isRegenerate = false) => {
     if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
@@ -178,15 +187,25 @@ function MainApp() {
         }
       }
 
-      // Add user message
-      await firestoreService.addMessage(user.uid, currentChatId, { 
-        role: 'user', 
-        text,
-        mediaUrl: attachment ? `data:${attachment.mimeType};base64,${attachment.data}` : undefined,
-        mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
-      });
+      if (!isRegenerate) {
+        // Add user message without awaiting to avoid latency
+        firestoreService.addMessage(user.uid, currentChatId, {
+          role: 'user',
+          text,
+          mediaUrl: attachment ? `data:${attachment.mimeType};base64,${attachment.data}` : undefined,
+          mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
+        });
+      }
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
+      let historyToUse = messages;
+      if (isRegenerate) {
+         const lastUserIndex = historyToUse.map(m => m.role).lastIndexOf('user');
+         if (lastUserIndex !== -1) {
+           historyToUse = historyToUse.slice(0, lastUserIndex);
+         }
+      }
+
+      const history = historyToUse.map(m => ({ role: m.role, text: m.text }));
       const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
 
       // Create empty model message
@@ -244,13 +263,21 @@ function MainApp() {
     
     const lastMessage = messages[messages.length - 1];
     if (lastMessage.role === 'model') {
-       await firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
+       firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
     }
     
     const lastUserMessage = messages.slice().reverse().find(m => m.role === 'user');
     if (!lastUserMessage) return;
 
-    await handleSendMessage(lastUserMessage.text);
+    let attachment: any = undefined;
+    if (lastUserMessage.mediaUrl && lastUserMessage.mediaType) {
+        const match = lastUserMessage.mediaUrl.match(/^data:(.*?);base64,(.*)$/);
+        if (match) {
+            attachment = { mimeType: match[1], data: match[2] };
+        }
+    }
+
+    await handleSendMessage(lastUserMessage.text, attachment, true);
   };
 
   useEffect(() => {

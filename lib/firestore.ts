@@ -169,16 +169,20 @@ export const firestoreService = {
       if (message.mediaType) messageData.mediaType = message.mediaType;
       if (message.groundingUrls) messageData.groundingUrls = message.groundingUrls;
 
-      await setDoc(messageRef, messageData);
+      // Optimistically write without awaiting to fix latency
+      setDoc(messageRef, messageData).catch(error => {
+        console.error("Failed to add message:", error);
+      });
 
       // Auto-generate title if it's the first user message
-      const chatDoc = await getDoc(chatRef);
-      if (chatDoc.exists() && chatDoc.data().title === 'New Chat' && message.role === 'user') {
-        const title = message.text.slice(0, 30) + (message.text.length > 30 ? '...' : '');
-        await updateDoc(chatRef, { title, updatedAt: serverTimestamp() });
-      } else {
-        await updateDoc(chatRef, { updatedAt: serverTimestamp() });
-      }
+      getDoc(chatRef).then(chatDoc => {
+        if (chatDoc.exists() && chatDoc.data().title === 'New Chat' && message.role === 'user') {
+          const title = message.text.slice(0, 30) + (message.text.length > 30 ? '...' : '');
+          updateDoc(chatRef, { title, updatedAt: serverTimestamp() });
+        } else {
+          updateDoc(chatRef, { updatedAt: serverTimestamp() });
+        }
+      }).catch(console.error);
 
       return {
         ...message,
