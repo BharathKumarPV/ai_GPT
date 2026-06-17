@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, RefreshCw, Check, ExternalLink, Volume2, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   DropdownMenu,
@@ -24,7 +24,7 @@ interface MessageBubbleProps {
   onModify?: (instruction: string) => void;
 }
 
-export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
+export const MessageBubble = React.memo(function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -183,4 +183,16 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
       )}
     </motion.div>
   );
-}
+}, (prevProps, nextProps) => {
+  // If the message is the last one, it might be actively generating, so re-render if isGenerating changes.
+  // Otherwise, ignore isGenerating changes since they only affect the last message.
+  if (prevProps.isLast !== nextProps.isLast) return false;
+  if (prevProps.message !== nextProps.message) return false;
+  if (prevProps.onModify !== nextProps.onModify) return false;
+
+  if (nextProps.isLast) {
+    if (prevProps.isGenerating !== nextProps.isGenerating) return false;
+  }
+
+  return true;
+});
