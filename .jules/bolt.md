@@ -1,0 +1,3 @@
+## 2025-03-01 - O(N) React Re-render with ReactMarkdown
+**Learning:** In a chat interface, parsing markdown on every keystroke causes a severe bottleneck when `isGenerating` is updated globally and when `onModify` handlers are newly instantiated on every re-render. Since `isGenerating` is only relevant for the *last* message in the list, changes to it unnecessarily trigger re-renders of the entire history unless the message components are appropriately memoized.
+**Action:** Always wrap list items in `React.memo` and use stable callbacks (e.g. `useCallback`) for handlers passed to list items. Provide a custom equality function to `React.memo` for chat bubbles to actively ignore props that toggle globally but only affect specific items (like `isGenerating`).
