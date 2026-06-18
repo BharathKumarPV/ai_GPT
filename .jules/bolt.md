@@ -1,0 +1,3 @@
+## 2024-06-18 - Memoize Markdown parsing for Chat Bubbles
+**Learning:** During chat stream updates, the entire `messages` array is modified in state. This triggers re-renders of all `MessageBubble` components. Since `ReactMarkdown` and `react-syntax-highlighter` are expensive to render, historical messages parsing their markdown repeatedly during a stream is a severe performance bottleneck.
+**Action:** Extract the `ReactMarkdown` rendering into a separate component wrapped with `React.memo()`. This ensures that only the message currently being streamed (where `text` changes) will re-render its markdown, drastically reducing CPU usage during generation.
