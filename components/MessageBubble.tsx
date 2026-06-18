@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, RefreshCw, Check, ExternalLink, Volume2, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   DropdownMenu,
@@ -23,6 +23,34 @@ interface MessageBubbleProps {
   isGenerating?: boolean;
   onModify?: (instruction: string) => void;
 }
+
+const MemoizedMarkdown = React.memo(({ text }: { text: string }) => {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        code({node, inline, className, children, ...props}: any) {
+          const match = /language-(\w+)/.exec(className || '')
+          return !inline && match ? (
+            <SyntaxHighlighter
+              {...props}
+              children={String(children).replace(/\n$/, '')}
+              style={vscDarkPlus}
+              language={match[1]}
+              PreTag="div"
+            />
+          ) : (
+            <code {...props} className={className}>
+              {children}
+            </code>
+          )
+        }
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+});
 
 export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
   const isUser = message.role === 'user';
@@ -91,29 +119,7 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
             <div className="whitespace-pre-wrap break-words">{message.text}</div>
           ) : (
             <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none break-words">
-              <ReactMarkdown 
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  code({node, inline, className, children, ...props}: any) {
-                    const match = /language-(\w+)/.exec(className || '')
-                    return !inline && match ? (
-                      <SyntaxHighlighter
-                        {...props}
-                        children={String(children).replace(/\n$/, '')}
-                        style={vscDarkPlus}
-                        language={match[1]}
-                        PreTag="div"
-                      />
-                    ) : (
-                      <code {...props} className={className}>
-                        {children}
-                      </code>
-                    )
-                  }
-                }}
-              >
-                {message.text}
-              </ReactMarkdown>
+              <MemoizedMarkdown text={message.text} />
               {isGenerating && isLast && (
                 <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse align-middle" />
               )}
