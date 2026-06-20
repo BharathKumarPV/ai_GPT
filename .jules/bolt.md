@@ -1,0 +1,3 @@
+## 2024-05-24 - Memoize Chat List Items in Streaming UI
+**Learning:** In a streaming chat interface where new chunks continuously update the `messages` array in the parent component's state, any unmemoized child components in the list (like `MessageBubble`) will re-render completely on every single streaming chunk. This creates an O(N) re-rendering bottleneck as the chat gets longer, significantly degrading performance and increasing CPU usage.
+**Action:** Always wrap list items in `React.memo` (and ensure function props like `onModify` are stable via `useCallback`) when dealing with streaming or frequently updating list state.
