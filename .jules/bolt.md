@@ -1,0 +1,3 @@
+## 2024-03-01 - React Memo and Stable Callbacks with Markdown Parsing
+**Learning:** In chat applications with expensive components (like rendering Markdown with syntax highlighting in `MessageBubble`), streaming a new message causes the entire chat history to re-render if memoization isn't implemented properly. Even when `React.memo` is used, it will break if callback props like `onModify` aren't stabilized using `useCallback`.
+**Action:** When adding `React.memo` to optimize lists of expensive components, always verify that all passed props (especially functions) are referentially stable. Use `useRef` to store the latest version of a function (like `onSendMessage`) if you need it inside a `useCallback` but don't want it to trigger re-renders.
