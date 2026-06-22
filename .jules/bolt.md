@@ -1,0 +1,3 @@
+## 2024-06-22 - Prevent Unnecessary Re-renders of Expensive Components on Keystroke
+**Learning:** Components containing expensive elements like `ReactMarkdown` and `SyntaxHighlighter` will block the main thread and cause noticeable input lag if they are re-rendered on every keystroke. This happens frequently when the main wrapper (`ChatArea`) keeps local input state but passes down unstable callbacks to children.
+**Action:** Always wrap heavy components in `React.memo()`. Provide custom comparison logic if necessary due to object references. Furthermore, stabilize callbacks passed as props (like `onModify`) with `useCallback` and `useRef` to ensure `React.memo` actually prevents the re-render.
