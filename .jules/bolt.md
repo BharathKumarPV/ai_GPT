@@ -1,0 +1,3 @@
+## 2024-05-24 - AI Chat Streaming Performance
+**Learning:** In React AI chat applications, streaming responses causes the parent chat component to re-render multiple times per second. If message components (which often contain expensive markdown and syntax highlighting rendering) are not memoized, this causes an O(N) rendering bottleneck where all previous messages re-render on every new token. Furthermore, inline functions passed as props (like `onModify`) will defeat standard `React.memo()`.
+**Action:** Always wrap chat message components in `React.memo` with a custom comparison function that explicitly ignores unstable callback references and only compares relevant message data (id, text, media, generating state) to prevent O(N) re-renders during streaming.
