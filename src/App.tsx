@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { ChatArea } from '@/components/ChatArea';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -21,6 +21,11 @@ function MainApp() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef(messages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   
   const [isGenerating, setIsGenerating] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('dark');
@@ -162,7 +167,7 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
+  const handleSendMessage = useCallback(async (text: string, attachment?: { data: string, mimeType: string }) => {
     if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
@@ -186,8 +191,8 @@ function MainApp() {
         mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
       });
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
-      const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
+      // Use a ref to access latest messages without adding it to dependencies
+      const stream = streamChat(currentChat.model, messagesRef.current.map(m => ({ role: m.role as 'model' | 'user', text: m.text })), text, attachment, guardrailsEnabled);
 
       // Create empty model message
       const modelMessage = await firestoreService.addMessage(user.uid, currentChatId, { role: 'model', text: '' });
@@ -237,7 +242,7 @@ function MainApp() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [user, currentChatId, currentChat, guardrailsEnabled]);
 
   const handleRegenerate = async () => {
     if (!user || !currentChatId || !currentChat || messages.length < 2) return;
