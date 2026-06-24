@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Message, Chat } from '@/lib/firestore';
 import { MessageBubble } from './MessageBubble';
 import { Textarea } from '@/components/ui/textarea';
@@ -255,9 +255,14 @@ export function ChatArea({
     toast.success('Chat exported as PDF');
   };
 
-  const handleModify = (instruction: string) => {
-    onSendMessage(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
-  };
+  const onSendMessageRef = useRef(onSendMessage);
+  useEffect(() => {
+    onSendMessageRef.current = onSendMessage;
+  }, [onSendMessage]);
+
+  const handleModify = useCallback((instruction: string) => {
+    onSendMessageRef.current(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
+  }, []);
 
   const SUGGESTED_PROMPTS = [
     "Draft an email to my team",
