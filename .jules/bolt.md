@@ -1,0 +1,3 @@
+## 2026-06-24 - Prevent O(N) Re-renders During React Streaming
+**Learning:** During message streaming in React, updating an array of messages can cause O(N) re-renders for every chunk of the streamed response, leading to severe performance bottlenecks. Passing unstable callbacks like `onSendMessage` to child components prevents `React.memo` from effectively avoiding these re-renders.
+**Action:** Wrap message components in `React.memo` and stabilize parent callback references (using `useRef` + `useEffect` and `useCallback`) to ensure only the currently generating message re-renders, preventing O(N) re-renders.
