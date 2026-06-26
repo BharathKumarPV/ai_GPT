@@ -1,0 +1,3 @@
+## 2024-06-26 - Prevent O(N) re-renders during message streaming
+**Learning:** During message streaming in React, updating an array state for each chunk (e.g., streaming a Chat message) can trigger O(N) re-renders of the entire message list, causing severe performance issues for large message histories.
+**Action:** Wrap individual message components in `React.memo()` and stabilize any callback references passed down to them using a combination of `useRef` (to hold the latest callback without triggering updates) and `useCallback` (to provide a stable function reference). This ensures that only the actively streaming message re-renders.
