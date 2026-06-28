@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { ChatArea } from '@/components/ChatArea';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -162,7 +162,7 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
+  const handleSendMessage = useCallback(async (text: string, attachment?: { data: string, mimeType: string }) => {
     if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
@@ -210,15 +210,23 @@ function MainApp() {
           const newMsgs = [...prev];
           const idx = newMsgs.findIndex(m => m.id === modelMessage.id);
           if (idx !== -1) {
-            newMsgs[idx] = { 
-              ...newMsgs[idx], 
-              text: fullText,
-              mediaUrl: mediaUrl || undefined,
-              mediaType: mediaType || undefined,
-              groundingUrls: groundingUrls.length > 0 ? groundingUrls : undefined
-            };
+            // Only update if there's actually a change to avoid unnecessary re-renders
+            const currentMsg = newMsgs[idx];
+            if (currentMsg.text !== fullText ||
+                currentMsg.mediaUrl !== mediaUrl ||
+                currentMsg.mediaType !== mediaType ||
+                JSON.stringify(currentMsg.groundingUrls) !== JSON.stringify(groundingUrls.length > 0 ? groundingUrls : undefined)) {
+              newMsgs[idx] = {
+                ...currentMsg,
+                text: fullText,
+                mediaUrl: mediaUrl || undefined,
+                mediaType: mediaType || undefined,
+                groundingUrls: groundingUrls.length > 0 ? groundingUrls : undefined
+              };
+              return newMsgs;
+            }
           }
-          return newMsgs;
+          return prev;
         });
       }
       
@@ -237,7 +245,7 @@ function MainApp() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [user, currentChatId, currentChat, messages.length]);
 
   const handleRegenerate = async () => {
     if (!user || !currentChatId || !currentChat || messages.length < 2) return;
