@@ -1,0 +1,3 @@
+## 2024-06-28 - Optimize React re-renders in chat interface
+**Learning:** In a chat application with streaming responses, modifying state objects repeatedly (even with the same values) causes heavy O(N) re-rendering of all message components. Wrapping individual chat messages with `React.memo()` significantly improves performance since it avoids re-rendering older messages when a new streaming chunk arrives, provided the parent callbacks (like `onModify` which calls `onSendMessage`) are stable using `useCallback`.
+**Action:** Always wrap list items in `React.memo` and stabilize their callback props using `useCallback` in lists that are frequently updated, like streaming chat responses.
