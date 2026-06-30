@@ -21,6 +21,11 @@ function MainApp() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef<Message[]>([]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   
   const [isGenerating, setIsGenerating] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('dark');
@@ -186,7 +191,7 @@ function MainApp() {
         mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
       });
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
+      const history = messagesRef.current.map(m => ({ role: m.role, text: m.text }));
       const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
 
       // Create empty model message
@@ -240,14 +245,14 @@ function MainApp() {
   };
 
   const handleRegenerate = async () => {
-    if (!user || !currentChatId || !currentChat || messages.length < 2) return;
+    if (!user || !currentChatId || !currentChat || messagesRef.current.length < 2) return;
     
-    const lastMessage = messages[messages.length - 1];
+    const lastMessage = messagesRef.current[messagesRef.current.length - 1];
     if (lastMessage.role === 'model') {
        await firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
     }
     
-    const lastUserMessage = messages.slice().reverse().find(m => m.role === 'user');
+    const lastUserMessage = messagesRef.current.slice().reverse().find(m => m.role === 'user');
     if (!lastUserMessage) return;
 
     await handleSendMessage(lastUserMessage.text);
