@@ -186,13 +186,18 @@ export function ChatArea({
     }
   };
 
+  const messagesRef = useRef<Message[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const copyChatToClipboard = () => {
-    if (messages.length === 0) {
+    if (messagesRef.current.length === 0) {
       toast.error('No messages to copy.');
       return;
     }
     let textContent = 'Chat History - BK Ltd 2026\n\n';
-    messages.forEach((msg) => {
+    messagesRef.current.forEach((msg) => {
       const role = msg.role === 'user' ? 'You' : 'AI';
       textContent += `[${role}]: ${msg.text}\n\n`;
     });
@@ -205,12 +210,12 @@ export function ChatArea({
   };
 
   const exportToTxt = () => {
-    if (messages.length === 0) {
+    if (messagesRef.current.length === 0) {
       toast.error('No messages to export.');
       return;
     }
     let textContent = 'Chat History - BK Ltd 2026\n\n';
-    messages.forEach((msg) => {
+    messagesRef.current.forEach((msg) => {
       const role = msg.role === 'user' ? 'You' : 'AI';
       textContent += `[${role}]: ${msg.text}\n\n`;
     });
@@ -227,7 +232,7 @@ export function ChatArea({
   };
 
   const exportToPdf = () => {
-    if (messages.length === 0) {
+    if (messagesRef.current.length === 0) {
       toast.error('No messages to export.');
       return;
     }
@@ -237,7 +242,7 @@ export function ChatArea({
     doc.setFontSize(10);
     doc.text('BK Ltd 2026', 14, 28);
     
-    const tableData = messages.map(msg => [
+    const tableData = messagesRef.current.map(msg => [
       msg.role === 'user' ? 'You' : 'AI',
       msg.text
     ]);
