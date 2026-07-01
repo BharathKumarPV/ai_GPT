@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, RefreshCw, Check, ExternalLink, Volume2, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { motion } from 'motion/react';
 import {
   DropdownMenu,
@@ -24,7 +24,7 @@ interface MessageBubbleProps {
   onModify?: (instruction: string) => void;
 }
 
-export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
+const MessageBubbleComponent = ({ message, isLast, isGenerating, onModify }: MessageBubbleProps) => {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -184,3 +184,17 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
     </motion.div>
   );
 }
+
+// ⚡ Bolt Optimization: Prevent O(N) re-renders during message streaming
+// We intentionally ignore the `onModify` callback in this comparison because it changes
+// frequently due to parent state updates. Stale closures are handled in the parent via useRef.
+// Impact: Reduces re-renders of older messages to O(1) during active generation.
+export const MessageBubble = memo(MessageBubbleComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.message.id === nextProps.message.id &&
+    prevProps.message.text === nextProps.message.text &&
+    prevProps.message.mediaUrl === nextProps.message.mediaUrl &&
+    prevProps.isLast === nextProps.isLast &&
+    prevProps.isGenerating === nextProps.isGenerating
+  );
+});
