@@ -77,6 +77,15 @@ export function ChatArea({
   const [isDictating, setIsDictating] = useState(false);
   const recognitionRef = useRef<any>(null);
 
+  // ⚡ Bolt Optimization: Use latest-ref pattern for callbacks passed to memoized children
+  // This allows MessageBubble to ignore onModify in its areEqual function (preventing re-renders)
+  // while ensuring it always has access to the latest onSendMessage closure.
+  const onSendMessageRef = useRef(onSendMessage);
+
+  useEffect(() => {
+    onSendMessageRef.current = onSendMessage;
+  }, [onSendMessage]);
+
   useEffect(() => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -256,7 +265,7 @@ export function ChatArea({
   };
 
   const handleModify = (instruction: string) => {
-    onSendMessage(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
+    onSendMessageRef.current(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
   };
 
   const SUGGESTED_PROMPTS = [
