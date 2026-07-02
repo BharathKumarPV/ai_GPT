@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, RefreshCw, Check, ExternalLink, Volume2, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { motion } from 'motion/react';
 import {
   DropdownMenu,
@@ -24,7 +24,7 @@ interface MessageBubbleProps {
   onModify?: (instruction: string) => void;
 }
 
-export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
+const MessageBubbleComponent = ({ message, isLast, isGenerating, onModify }: MessageBubbleProps) => {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -184,3 +184,11 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
     </motion.div>
   );
 }
+
+export const MessageBubble = memo(MessageBubbleComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.message === nextProps.message &&
+    prevProps.isLast === nextProps.isLast &&
+    prevProps.isGenerating === nextProps.isGenerating
+  );
+});
