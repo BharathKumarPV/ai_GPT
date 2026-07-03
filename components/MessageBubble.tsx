@@ -1,3 +1,4 @@
+import React from "react";
 import { Message } from '@/lib/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ interface MessageBubbleProps {
   onModify?: (instruction: string) => void;
 }
 
-export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
+const MessageBubbleComponent = ({ message, isLast, isGenerating, onModify }: MessageBubbleProps) => {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -184,3 +185,5 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
     </motion.div>
   );
 }
+
+export const MessageBubble = React.memo(MessageBubbleComponent);
