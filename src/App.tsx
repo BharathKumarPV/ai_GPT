@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { ChatArea } from '@/components/ChatArea';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -21,6 +21,10 @@ function MainApp() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   
   const [isGenerating, setIsGenerating] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('dark');
@@ -162,7 +166,7 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
+  const handleSendMessage = useCallback(async (text: string, attachment?: { data: string, mimeType: string }) => {
     if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
@@ -186,7 +190,7 @@ function MainApp() {
         mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
       });
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
+      const history = messagesRef.current.map(m => ({ role: m.role, text: m.text }));
       const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
 
       // Create empty model message
@@ -237,21 +241,25 @@ function MainApp() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [user, currentChatId, currentChat, guardrailsEnabled]);
 
   const handleRegenerate = async () => {
-    if (!user || !currentChatId || !currentChat || messages.length < 2) return;
+    if (!user || !currentChatId || !currentChat || messagesRef.current.length < 2) return;
     
-    const lastMessage = messages[messages.length - 1];
+    const lastMessage = messagesRef.current[messagesRef.current.length - 1];
     if (lastMessage.role === 'model') {
        await firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
     }
     
-    const lastUserMessage = messages.slice().reverse().find(m => m.role === 'user');
+    const lastUserMessage = messagesRef.current.slice().reverse().find(m => m.role === 'user');
     if (!lastUserMessage) return;
 
     await handleSendMessage(lastUserMessage.text);
   };
+  const handleRegenerateRef = useRef(handleRegenerate);
+  useEffect(() => {
+    handleRegenerateRef.current = handleRegenerate;
+  }, [handleRegenerate]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -262,14 +270,14 @@ function MainApp() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') {
         e.preventDefault();
         if (!isGenerating) {
-          handleRegenerate();
+          handleRegenerateRef.current();
         }
       }
     };
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isGenerating, messages, user, currentChatId, currentChat]);
+  }, [isGenerating, user, currentChatId, currentChat]);
 
   if (showIntro) {
     return (
