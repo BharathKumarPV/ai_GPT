@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { ChatArea } from '@/components/ChatArea';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -21,12 +21,29 @@ function MainApp() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef(messages);
   
   const [isGenerating, setIsGenerating] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('dark');
   const [guardrailsEnabled, setGuardrailsEnabled] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  const userRef = useRef(user);
+  const currentChatIdRef = useRef(currentChatId);
+  const guardrailsEnabledRef = useRef(guardrailsEnabled);
+  const chatsRef = useRef(chats);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    userRef.current = user;
+    currentChatIdRef.current = currentChatId;
+    guardrailsEnabledRef.current = guardrailsEnabled;
+    chatsRef.current = chats;
+  }, [user, currentChatId, guardrailsEnabled, chats]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -162,13 +179,17 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
-    if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
+  const handleSendMessage = useCallback(async (text: string, attachment?: { data: string, mimeType: string }) => {
+    const currentUser = userRef.current;
+    const currentChatIdStr = currentChatIdRef.current;
+    const currentChatData = chatsRef.current.find((c) => c.id === currentChatIdStr);
+
+    if (!currentUser || !currentChatIdStr || !currentChatData || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
 
     try {
-      if (['gemini-3.1-flash-image-preview', 'veo-3.1-fast-generate-preview', 'lyria-3-clip-preview'].includes(currentChat.model)) {
+      if (['gemini-3.1-flash-image-preview', 'veo-3.1-fast-generate-preview', 'lyria-3-clip-preview'].includes(currentChatData.model)) {
         if (typeof window !== 'undefined' && (window as any).aistudio) {
           const hasKey = await (window as any).aistudio.hasSelectedApiKey();
           if (!hasKey) {
@@ -178,19 +199,21 @@ function MainApp() {
         }
       }
 
+      // Capture history before the asynchronous addMessage call updates the local state
+      const history = messagesRef.current.map(m => ({ role: m.role, text: m.text }));
+
       // Add user message
-      await firestoreService.addMessage(user.uid, currentChatId, { 
+      await firestoreService.addMessage(currentUser.uid, currentChatIdStr, {
         role: 'user', 
         text,
         mediaUrl: attachment ? `data:${attachment.mimeType};base64,${attachment.data}` : undefined,
         mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
       });
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
-      const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
+      const stream = streamChat(currentChatData.model, history, text, attachment, guardrailsEnabledRef.current);
 
       // Create empty model message
-      const modelMessage = await firestoreService.addMessage(user.uid, currentChatId, { role: 'model', text: '' });
+      const modelMessage = await firestoreService.addMessage(currentUser.uid, currentChatIdStr, { role: 'model', text: '' });
       
       let fullText = '';
       let mediaUrl = '';
@@ -223,12 +246,12 @@ function MainApp() {
       }
       
       // Save final text to storage
-      await firestoreService.updateMessageText(user.uid, currentChatId, modelMessage.id, fullText);
+      await firestoreService.updateMessageText(currentUser.uid, currentChatIdStr, modelMessage.id, fullText);
       if (mediaUrl && mediaType) {
-        await firestoreService.updateMessageMedia(user.uid, currentChatId, modelMessage.id, mediaUrl, mediaType);
+        await firestoreService.updateMessageMedia(currentUser.uid, currentChatIdStr, modelMessage.id, mediaUrl, mediaType);
       }
       if (groundingUrls.length > 0) {
-        await firestoreService.updateMessageGrounding(user.uid, currentChatId, modelMessage.id, groundingUrls);
+        await firestoreService.updateMessageGrounding(currentUser.uid, currentChatIdStr, modelMessage.id, groundingUrls);
       }
       
     } catch (error: any) {
@@ -237,21 +260,22 @@ function MainApp() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, []);
 
-  const handleRegenerate = async () => {
-    if (!user || !currentChatId || !currentChat || messages.length < 2) return;
+  const handleRegenerate = useCallback(async () => {
+    const currentMessages = messagesRef.current;
+    if (!userRef.current || !currentChatIdRef.current || !chatsRef.current.find(c => c.id === currentChatIdRef.current) || currentMessages.length < 2) return;
     
-    const lastMessage = messages[messages.length - 1];
+    const lastMessage = currentMessages[currentMessages.length - 1];
     if (lastMessage.role === 'model') {
-       await firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
+       await firestoreService.deleteMessage(userRef.current.uid, currentChatIdRef.current, lastMessage.id);
     }
     
-    const lastUserMessage = messages.slice().reverse().find(m => m.role === 'user');
+    const lastUserMessage = currentMessages.slice().reverse().find(m => m.role === 'user');
     if (!lastUserMessage) return;
 
     await handleSendMessage(lastUserMessage.text);
-  };
+  }, [handleSendMessage]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
