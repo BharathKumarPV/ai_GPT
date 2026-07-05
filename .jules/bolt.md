@@ -1,0 +1,3 @@
+## 2024-05-15 - Prevent O(N) re-renders during message streaming
+**Learning:** In a React chat app, updating an input field or streaming text can trigger re-renders of the parent component (like `ChatArea`). If `MessageBubble` components are not memoized, this causes O(N) re-renders where N is the number of messages. Additionally, passing inline arrow functions or unstabilized callbacks (like `handleModify`) to memoized child components will break the memoization.
+**Action:** Wrap message components in `React.memo()`. Use `useCallback` in the parent to keep callback references stable and ensure they are not re-created on every render.
