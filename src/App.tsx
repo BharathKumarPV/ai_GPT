@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { ChatArea } from '@/components/ChatArea';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -162,13 +162,20 @@ function MainApp() {
     }
   };
 
-  const handleSendMessage = async (text: string, attachment?: { data: string, mimeType: string }) => {
-    if (!user || !currentChatId || !currentChat || (!text.trim() && !attachment)) return;
+  const stateRef = useRef({ user, currentChatId, currentChat, messages, guardrailsEnabled });
+  useEffect(() => {
+    stateRef.current = { user, currentChatId, currentChat, messages, guardrailsEnabled };
+  }, [user, currentChatId, currentChat, messages, guardrailsEnabled]);
+
+  const handleSendMessage = useCallback(async (text: string, attachment?: { data: string, mimeType: string }) => {
+    const { user: currentUser, currentChatId: chatId, currentChat: chat, messages: currentMessages, guardrailsEnabled: guardrails } = stateRef.current;
+
+    if (!currentUser || !chatId || !chat || (!text.trim() && !attachment)) return;
 
     setIsGenerating(true);
 
     try {
-      if (['gemini-3.1-flash-image-preview', 'veo-3.1-fast-generate-preview', 'lyria-3-clip-preview'].includes(currentChat.model)) {
+      if (['gemini-3.1-flash-image-preview', 'veo-3.1-fast-generate-preview', 'lyria-3-clip-preview'].includes(chat.model)) {
         if (typeof window !== 'undefined' && (window as any).aistudio) {
           const hasKey = await (window as any).aistudio.hasSelectedApiKey();
           if (!hasKey) {
@@ -179,18 +186,18 @@ function MainApp() {
       }
 
       // Add user message
-      await firestoreService.addMessage(user.uid, currentChatId, { 
+      await firestoreService.addMessage(currentUser.uid, chatId, {
         role: 'user', 
         text,
         mediaUrl: attachment ? `data:${attachment.mimeType};base64,${attachment.data}` : undefined,
         mediaType: attachment ? (attachment.mimeType.startsWith('image/') ? 'image' : attachment.mimeType.startsWith('video/') ? 'video' : 'audio') : undefined
       });
 
-      const history = messages.map(m => ({ role: m.role, text: m.text }));
-      const stream = streamChat(currentChat.model, history, text, attachment, guardrailsEnabled);
+      const history = currentMessages.map(m => ({ role: m.role, text: m.text }));
+      const stream = streamChat(chat.model, history, text, attachment, guardrails);
 
       // Create empty model message
-      const modelMessage = await firestoreService.addMessage(user.uid, currentChatId, { role: 'model', text: '' });
+      const modelMessage = await firestoreService.addMessage(currentUser.uid, chatId, { role: 'model', text: '' });
       
       let fullText = '';
       let mediaUrl = '';
@@ -223,12 +230,12 @@ function MainApp() {
       }
       
       // Save final text to storage
-      await firestoreService.updateMessageText(user.uid, currentChatId, modelMessage.id, fullText);
+      await firestoreService.updateMessageText(currentUser.uid, chatId, modelMessage.id, fullText);
       if (mediaUrl && mediaType) {
-        await firestoreService.updateMessageMedia(user.uid, currentChatId, modelMessage.id, mediaUrl, mediaType);
+        await firestoreService.updateMessageMedia(currentUser.uid, chatId, modelMessage.id, mediaUrl, mediaType);
       }
       if (groundingUrls.length > 0) {
-        await firestoreService.updateMessageGrounding(user.uid, currentChatId, modelMessage.id, groundingUrls);
+        await firestoreService.updateMessageGrounding(currentUser.uid, chatId, modelMessage.id, groundingUrls);
       }
       
     } catch (error: any) {
@@ -237,21 +244,22 @@ function MainApp() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, []);
 
-  const handleRegenerate = async () => {
-    if (!user || !currentChatId || !currentChat || messages.length < 2) return;
+  const handleRegenerate = useCallback(async () => {
+    const { user: currentUser, currentChatId: chatId, currentChat: chat, messages: currentMessages } = stateRef.current;
+    if (!currentUser || !chatId || !chat || currentMessages.length < 2) return;
     
-    const lastMessage = messages[messages.length - 1];
+    const lastMessage = currentMessages[currentMessages.length - 1];
     if (lastMessage.role === 'model') {
-       await firestoreService.deleteMessage(user.uid, currentChatId, lastMessage.id);
+       await firestoreService.deleteMessage(currentUser.uid, chatId, lastMessage.id);
     }
     
-    const lastUserMessage = messages.slice().reverse().find(m => m.role === 'user');
+    const lastUserMessage = currentMessages.slice().reverse().find(m => m.role === 'user');
     if (!lastUserMessage) return;
 
     await handleSendMessage(lastUserMessage.text);
-  };
+  }, [handleSendMessage]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
