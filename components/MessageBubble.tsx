@@ -24,7 +24,9 @@ interface MessageBubbleProps {
   onModify?: (instruction: string) => void;
 }
 
-export function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
+import { memo } from 'react';
+
+export const MessageBubble = memo(function MessageBubble({ message, isLast, isGenerating, onModify }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -183,4 +185,4 @@ export function MessageBubble({ message, isLast, isGenerating, onModify }: Messa
       )}
     </motion.div>
   );
-}
+});
