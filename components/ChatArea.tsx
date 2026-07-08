@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Message, Chat } from '@/lib/firestore';
 import { MessageBubble } from './MessageBubble';
 import { Textarea } from '@/components/ui/textarea';
@@ -76,6 +76,12 @@ export function ChatArea({
   const [attachment, setAttachment] = useState<{ data: string, mimeType: string, name: string } | null>(null);
   const [isDictating, setIsDictating] = useState(false);
   const recognitionRef = useRef<any>(null);
+
+  // Use a ref to store the latest onSendMessage to avoid stale closures in memoized callbacks
+  const onSendMessageRef = useRef(onSendMessage);
+  useEffect(() => {
+    onSendMessageRef.current = onSendMessage;
+  }, [onSendMessage]);
 
   useEffect(() => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -255,9 +261,10 @@ export function ChatArea({
     toast.success('Chat exported as PDF');
   };
 
-  const handleModify = (instruction: string) => {
-    onSendMessage(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
-  };
+  // Memoize handleModify to prevent re-renders of MessageBubble components
+  const handleModify = useCallback((instruction: string) => {
+    onSendMessageRef.current(`Rewrite the previous response to be ${instruction.toLowerCase()}.`);
+  }, []);
 
   const SUGGESTED_PROMPTS = [
     "Draft an email to my team",
